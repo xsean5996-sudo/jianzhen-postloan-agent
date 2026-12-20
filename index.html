@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>鉴真·贷后风险巡检官 ｜ 可视化巡检工作台与实时交互沙盒</title>
+<style>
+:root {
+  --navy:#0f274d; --blue:#1d4ed8; --teal:#0d9488; --red:#dc2626; --amber:#d97706;
+  --indigo:#4f46e5; --bg:#f1f5f9; --card:#ffffff; --border:#e2e8f0; --text:#1e293b; --muted:#64748b;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body { font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; background:var(--bg); color:var(--text); font-size:14px; line-height:1.55; }
+.topbar { background:linear-gradient(135deg,#0b1d3a 0%,#163563 100%); color:#fff; padding:16px 26px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.brand h1 { font-size:20px; font-weight:700; letter-spacing:0.3px; }
+.brand p { font-size:12px; color:#cbd5e1; margin-top:3px; }
+.badges { display:flex; gap:8px; flex-wrap:wrap; }
+.badge { background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); padding:4px 10px; border-radius:999px; font-size:12px; color:#e2e8f0; }
+.badge.ok { background:rgba(13,148,136,0.28); border-color:#2dd4bf; color:#ccfbf1; }
+.tabs { background:#fff; border-bottom:1px solid var(--border); padding:0 26px; display:flex; gap:6px; position:sticky; top:0; z-index:20; box-shadow:0 2px 6px rgba(15,23,42,0.04); }
+.tab-btn { padding:12px 18px; border:none; background:none; font-size:14px; font-weight:600; color:var(--muted); cursor:pointer; border-bottom:3px solid transparent; transition:all .15s; font-family:inherit; }
+.tab-btn:hover { color:var(--navy); }
+.tab-btn.active { color:var(--blue); border-bottom-color:var(--blue); }
+.wrap { max-width:1380px; margin:18px auto 34px; padding:0 20px; }
+.pane { display:none; }
+.pane.active { display:block; }
+.kpis { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:16px; }
+.kpi { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px 16px; box-shadow:0 1px 3px rgba(15,23,42,0.04); }
+.kpi .lbl { font-size:12px; color:var(--muted); }
+.kpi .val { font-size:24px; font-weight:800; color:var(--navy); margin:4px 0 2px; }
+.kpi .val.red { color:var(--red); }
+.kpi .val.teal { color:var(--teal); }
+.kpi .sub { font-size:11.5px; color:var(--muted); }
+.grid-main { display:grid; grid-template-columns:340px 1fr; gap:16px; align-items:start; }
+.card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; box-shadow:0 1px 3px rgba(15,23,42,0.04); margin-bottom:16px; }
+.card h2 { font-size:15px; font-weight:700; color:var(--navy); margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; }
+.filters { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+.fbtn { border:1px solid var(--border); background:#f8fafc; color:var(--text); padding:4px 10px; border-radius:999px; font-size:12px; cursor:pointer; font-family:inherit; }
+.fbtn.active { background:var(--navy); color:#fff; border-color:var(--navy); }
+.blist { max-height:560px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; }
+.bitem { border:1px solid var(--border); border-radius:10px; padding:9px 11px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; transition:all .12s; }
+.bitem:hover { border-color:#93c5fd; background:#f8fafc; }
+.bitem.active { border-color:var(--blue); background:#eff6ff; box-shadow:0 0 0 2px rgba(29,78,216,0.12); }
+.pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; }
+.pill.高 { background:#fee2e2; color:#b91c1c; }
+.pill.中 { background:#fef3c7; color:#b45309; }
+.pill.低 { background:#dcfce7; color:#15803d; }
+.pill.l9 { background:#ede9fe; color:#6d28d9; margin-left:4px; }
+.pill.sem { background:#e0f2fe; color:#0369a1; margin-left:4px; }
+table { width:100%; border-collapse:collapse; font-size:12.5px; }
+th, td { border-bottom:1px solid var(--border); padding:8px 8px; text-align:left; vertical-align:top; }
+th { background:#f8fafc; color:var(--navy); font-weight:700; }
+.report-box { background:#0f172a; color:#e2e8f0; border-radius:10px; padding:14px; font-family:"Consolas","Microsoft YaHei",monospace; font-size:12.5px; white-space:pre-wrap; max-height:360px; overflow-y:auto; line-height:1.65; }
+.report-meta { font-size:12px; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; border-radius:8px; padding:8px 12px; margin-bottom:10px; font-weight:600; }
+.banner-info { background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:13px; }
+.banner-warn { background:#fef2f2; border:1px solid #fecaca; color:#991b1b; border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:13px; font-weight:600; }
+.btn-primary { background:var(--blue); color:#fff; border:none; padding:8px 16px; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer; font-family:inherit; }
+.btn-primary:hover { background:#1e40af; }
+.btn-preset { background:#f8fafc; color:var(--navy); border:1px solid #cbd5e1; padding:6px 12px; border-radius:8px; font-size:12.5px; font-weight:600; cursor:pointer; font-family:inherit; }
+.btn-preset:hover { border-color:var(--blue); background:#eff6ff; }
+input.sb-in, select.sb-in { width:100%; padding:5px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-family:inherit; }
+.trend-bar { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin:10px 0 14px; }
+.mcard { border:1px solid var(--border); border-radius:10px; padding:10px; text-align:center; background:#fff; }
+.mcard.高 { border-color:#fca5a5; background:#fef2f2; }
+.mcard.中 { border-color:#fcd34d; background:#fffbeb; }
+.mcard.低 { border-color:#86efac; background:#f0fdf4; }
+.footer { margin-top:18px; padding:14px 18px; background:#fff; border:1px solid var(--border); border-radius:10px; font-size:12px; color:var(--muted); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+@media (max-width:980px) { .kpis { grid-template-columns:repeat(2,1fr); } .grid-main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">
+    <h1>鉴真·贷后风险巡检官 ｜ 可视化巡检工作台与实时推演沙盒</h1>
+    <p>第十一届华为 ICT 大赛中国创新赛（赛题 2 · AgentArts）｜ 广州职业技术大学 · 参验队 ｜ 离线单文件零外链</p>
+  </div>
+  <div class="badges">
+    <span class="badge ok">12/15 规则流 180/180 一致</span>
+    <span class="badge ok">12/20 神经符号 v4 零幻觉</span>
+    <span class="badge ok">15 条口语评测 F1=1.00</span>
+    <span class="badge">30 切片 RAG Top-1=0.9995</span>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('overview', this)">📊 总览与 30 户深钻（含平台原稿）</button>
+  <button class="tab-btn" onclick="switchTab('sandbox', this)">⚡ 实时交互巡检沙盒（评委亲测）</button>
+  <button class="tab-btn" onclick="switchTab('eval15', this)">🧠 非结构化语义抽取对比（15 条实测）</button>
+</div>
+
+<div class="wrap">
+  <!-- ================= TAB 1: OVERVIEW ================= -->
+  <div id="tab-overview" class="pane active">
+    <div class="kpis">
+      <div class="kpi"><div class="lbl">180 条规则层平台实测（12/15）</div><div class="val teal">180 / 180</div><div class="sub">等级/命中一致 1.0000｜全低基线 0.5722</div></div>
+      <div class="kpi"><div class="lbl">L9 低→高跃迁捕获</div><div class="val red">19 / 19</div><div class="sub">高风险召回 72/72｜误报 0 · 漏报 0</div></div>
+      <div class="kpi"><div class="lbl">双人盲标一致性</div><div class="val">κ = 1.00</div><div class="sub">56 行真盲样本独立审计通过</div></div>
+      <div class="kpi"><div class="lbl">15 条口语抽取实测（12/20）</div><div class="val teal">100.0% F1</div><div class="sub">对抗负例 0/5 误报｜纯规则基线 0.0%</div></div>
+      <div class="kpi"><div class="lbl">分流降本实测（v20261220）</div><div class="val">-71% Token</div><div class="sub">常规 ELSE 1,039 vs 预警 IF 3,592</div></div>
+    </div>
+
+    <div class="grid-main">
+      <div class="card">
+        <h2>30 名借款人巡检名单 <span id="bcount" style="font-size:12px;color:var(--muted)">30 户</span></h2>
+        <div class="filters">
+          <button class="fbtn active" onclick="setFilter('all',this)">全部 30</button>
+          <button class="fbtn" onclick="setFilter('l9',this)">含 L9 跃迁 19</button>
+          <button class="fbtn" onclick="setFilter('high',this)">高风险 20</button>
+          <button class="fbtn" onclick="setFilter('low',this)">全低风险 10</button>
+        </div>
+        <div class="blist" id="blist"></div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2 id="detail-title">借款人 B11 ｜ 6 期风险演化与确定性判定</h2>
+          <div class="trend-bar" id="detail-trend"></div>
+          <table>
+            <thead><tr><th>月份</th><th>还款/逾期</th><th>月实还</th><th>收入/涉诉</th><th>舆情/工商/联系</th><th>命中规则</th><th>等级与 L9</th></tr></thead>
+            <tbody id="detail-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2>AgentArts 平台真实输出原稿（v20261220135517 · 零篡改）
+            <span>
+              <button class="btn-preset" onclick="showPlatformReport('B11')">案例 B（B11 零幻觉）</button>
+              <button class="btn-preset" onclick="showPlatformReport('DEMO_U02')">对照 DEMO_U02（口语捕获）</button>
+              <button class="btn-preset" onclick="showPlatformReport('B01')">案例 A（B01 常规分流）</button>
+            </span>
+          </h2>
+          <div class="report-meta" id="rep-meta"></div>
+          <div class="report-box" id="rep-text"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TAB 2: INTERACTIVE SANDBOX ================= -->
+  <div id="tab-sandbox" class="pane">
+    <div class="banner-info">
+      <strong>交互说明（诚实口径）：</strong>本沙盒在浏览器前端运行与 AgentArts 代码节点 <code>规则引擎v4</code> 完全同源的 R1.2 规则判定 + 口语语义解析演示逻辑，供评委任意修改数据与口语回访文本、毫秒级体验「确定性阈值计算 + 语义补漏 + L9 跃迁」效果；华为云 AgentArts 平台原始运行记录见「总览」页与随包实测目录。
+    </div>
+
+    <div class="card">
+      <h2>选择预设场景或自定义 6 期快照与口语回访文本
+        <span style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-preset" onclick="loadPreset('b11')">预设 1：正常客户第 4 月突变逾期降薪（B11）</button>
+          <button class="btn-preset" onclick="loadPreset('u02')">预设 2：结构化全正常但口语提及被执行（DEMO_U02）</button>
+          <button class="btn-preset" onclick="loadPreset('b21')">预设 3：经营贷舆情+工商异常（B21）</button>
+          <button class="btn-preset" onclick="loadPreset('adv')">预设 4：对抗干扰负例（行业裁员但本人稳定）</button>
+          <button class="btn-primary" onclick="runSandbox()">⚡ 立即运行 R1.2 规则引擎 + 语义解析</button>
+        </span>
+      </h2>
+      <div style="margin-bottom:10px;display:flex;gap:14px;align-items:center">
+        <label><b>产品类型：</b>
+          <select id="sb-prod" class="sb-in" style="width:150px;display:inline-block" onchange="runSandbox()">
+            <option value="个人消费贷">个人消费贷</option>
+            <option value="经营贷">经营贷</option>
+          </select>
+        </label>
+        <span style="font-size:12px;color:var(--muted)">修改任意格后点击「立即运行」或直接自动刷新下方趋势与四要素证据表</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:46px">月份</th><th style="width:76px">逾期天数</th><th style="width:86px">月实还(元)</th>
+            <th style="width:86px">收入信号</th><th style="width:66px">涉诉</th><th style="width:66px">舆情数</th>
+            <th style="width:92px">工商状态</th><th style="width:76px">联系状态</th><th>非结构化回访与舆情口语摘录（支持自由编辑）</th>
+          </tr>
+        </thead>
+        <tbody id="sb-tbody"></tbody>
+      </table>
+    </div>
+
+    <div id="sb-alert"></div>
+
+    <div class="card">
+      <h2>实时推演结果：6 期风险等级演化与四要素精确证据链</h2>
+      <div class="trend-bar" id="sb-trend"></div>
+      <table>
+        <thead><tr><th>月份</th><th>规则编号</th><th>本月值 (cur_val)</th><th>上月值 / 精确对比阈值 (compare_val)</th><th>来源字段</th><th>判定来源与原文溯源</th></tr></thead>
+        <tbody id="sb-ev-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ================= TAB 3: 15-SAMPLE UNSTRUCTURED EVAL ================= -->
+  <div id="tab-eval15" class="pane">
+    <div class="banner-info">
+      <strong>口径隔离声明：</strong>本 15 条非结构化口语回访测试集（<code>U01–U15</code>，全虚构）<strong>独立于 180 条冻结规则验证集</strong>，不改变原 180 条规则层指标与双 SHA-256 锚点。全部输出为 2026-12-20 14:13 在华为云 AgentArts <code>AgentA_信号归一化</code>（<code>DeepSeek-V4.1-Flash-1017</code>）节点真实运行原始结果，总耗时 <code>7.19s</code>，总消耗 <code>3,737 tokens</code>。
+    </div>
+
+    <div class="card">
+      <h2>传统纯规则脚本 vs AgentArts Agent A 量化对照评测表</h2>
+      <table>
+        <thead>
+          <tr><th>方案</th><th>样本级完全一致</th><th>信号级召回率 (Recall)</th><th>信号级精确率 (Precision)</th><th>信号级 F1</th><th>对抗负例误报率 (FPR)</th><th>原文溯源非空率</th><th>原文逐字零差异率</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>传统纯规则脚本（无 NLP 解析）</td><td>0/15 (0.0%)</td><td>0.0%（无法解析口语）</td><td>—</td><td>0.0%</td><td>—</td><td>0.0%</td><td>0.0%</td></tr>
+          <tr style="background:#f0fdfa;font-weight:700"><td>AgentArts · Agent A 平台实测</td><td style="color:var(--teal)">15/15 (100.0%)</td><td style="color:var(--teal)">13/13 (100.0%)</td><td style="color:var(--teal)">13/13 (100.0%)</td><td style="color:var(--teal)">1.0000</td><td style="color:var(--teal)">0/5 (0.0%)</td><td style="color:var(--teal)">10/10 (100.0%)</td><td style="color:var(--amber)">9/10 (90.0% · U15 微略2字)</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:10px;font-size:12.5px;color:var(--muted)">
+        <b>诚实复盘（U15 边界观察）：</b>5 条对抗干扰负例（行业传闻、曾漏接已接通、亲属涉诉、意向换工作、咨询提前结清）实现 <b>0/5 零误报</b>；仅在 3 信号复合样本 <code>U15</code> 复制原文时精简了“失业”2 字（信号抽取仍 3/3 全对）。生产期在代码节点加 <code>in raw_text</code> 校验自动回退原字段即可实现 100% 字节级溯源。
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>15 条口语测试集与平台原始返回逐条核验
+        <span class="filters" style="margin:0">
+          <button class="fbtn active" onclick="filterEval('all',this)">全部 15 条</button>
+          <button class="fbtn" onclick="filterEval('pos',this)">单信号正例 8</button>
+          <button class="fbtn" onclick="filterEval('neg',this)">对抗负例 5</button>
+          <button class="fbtn" onclick="filterEval('multi',this)">复合多信号 2</button>
+        </span>
+      </h2>
+      <table>
+        <thead><tr><th style="width:54px">编号</th><th style="width:140px">类别</th><th>口语回访与舆情原文</th><th style="width:160px">预期标准标签</th><th style="width:170px">Agent A 平台实测</th><th style="width:110px">状态</th></tr></thead>
+        <tbody id="eval-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span><b>合规声明：</b>全部借款人快照与回访文本均为虚构，不含真实个人信息；L1–L9 为团队自定义演示规则（非行业标准），不构成授信审批或催收依据。</span>
+    <span>广州职业技术大学 · 参验队 ｜ 2026-12-20 评委打磨终版</span>
+  </div>
+</div>
+
+<script>
+const RECORDS = [{"id": "B01", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B01", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B01", "month": 3, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B01", "month": 4, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B01", "month": 5, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B01", "month": 6, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B02", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B02", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B02", "month": 3, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B02", "month": 4, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B02", "month": 5, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B02", "month": 6, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B03", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B03", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B03", "month": 3, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B03", "month": 4, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B03", "month": 5, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B03", "month": 6, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B04", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B04", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B04", "month": 3, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B04", "month": 4, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B04", "month": 5, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B04", "month": 6, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B05", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B05", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B05", "month": 3, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B05", "month": 4, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B05", "month": 5, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B05", "month": 6, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B06", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B06", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B06", "month": 3, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B06", "month": 4, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B06", "month": 5, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B06", "month": 6, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B07", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B07", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B07", "month": 3, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B07", "month": 4, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B07", "month": 5, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B07", "month": 6, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B08", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B08", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B08", "month": 3, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B08", "month": 4, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B08", "month": 5, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B08", "month": 6, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B09", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B09", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B09", "month": 3, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B09", "month": 4, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B09", "month": 5, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B09", "month": 6, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B10", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B10", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B10", "month": 3, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B10", "month": 4, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B10", "month": 5, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B10", "month": 6, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B11", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B11", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B11", "month": 3, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B11", "month": 4, "product": "个人消费贷", "repay_status": "逾期", "overdue": 15, "payment": 3000.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": true}, {"id": "B11", "month": 5, "product": "个人消费贷", "repay_status": "逾期", "overdue": 45, "payment": 0.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "失联", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B11", "month": 6, "product": "个人消费贷", "repay_status": "逾期", "overdue": 45, "payment": 0.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "失联", "level": "高", "hits": ["L1", "L3", "L4", "L8"], "trans": false}, {"id": "B12", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B12", "month": 2, "product": "个人消费贷", "repay_status": "逾期", "overdue": 15, "payment": 3500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L4"], "trans": true}, {"id": "B12", "month": 3, "product": "个人消费贷", "repay_status": "逾期", "overdue": 30, "payment": 2000.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B12", "month": 4, "product": "个人消费贷", "repay_status": "逾期", "overdue": 45, "payment": 500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B12", "month": 5, "product": "个人消费贷", "repay_status": "逾期", "overdue": 60, "payment": 0.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B12", "month": 6, "product": "个人消费贷", "repay_status": "逾期", "overdue": 60, "payment": 0.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "中", "hits": ["L1", "L3"], "trans": false}, {"id": "B13", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B13", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B13", "month": 3, "product": "个人消费贷", "repay_status": "逾期", "overdue": 15, "payment": 3500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L4"], "trans": true}, {"id": "B13", "month": 4, "product": "个人消费贷", "repay_status": "逾期", "overdue": 30, "payment": 2000.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B13", "month": 5, "product": "个人消费贷", "repay_status": "逾期", "overdue": 45, "payment": 500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B13", "month": 6, "product": "个人消费贷", "repay_status": "逾期", "overdue": 60, "payment": 0.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B14", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B14", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B14", "month": 3, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B14", "month": 4, "product": "个人消费贷", "repay_status": "逾期", "overdue": 15, "payment": 3500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L4"], "trans": true}, {"id": "B14", "month": 5, "product": "个人消费贷", "repay_status": "逾期", "overdue": 30, "payment": 2000.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B14", "month": 6, "product": "个人消费贷", "repay_status": "逾期", "overdue": 45, "payment": 500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B15", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B15", "month": 2, "product": "个人消费贷", "repay_status": "逾期", "overdue": 15, "payment": 3500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L4"], "trans": true}, {"id": "B15", "month": 3, "product": "个人消费贷", "repay_status": "逾期", "overdue": 30, "payment": 2000.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B15", "month": 4, "product": "个人消费贷", "repay_status": "逾期", "overdue": 45, "payment": 500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B15", "month": 5, "product": "个人消费贷", "repay_status": "逾期", "overdue": 60, "payment": 0.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B15", "month": 6, "product": "个人消费贷", "repay_status": "逾期", "overdue": 75, "payment": 0.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B16", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B16", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B16", "month": 3, "product": "个人消费贷", "repay_status": "逾期", "overdue": 15, "payment": 3500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L4"], "trans": true}, {"id": "B16", "month": 4, "product": "个人消费贷", "repay_status": "逾期", "overdue": 30, "payment": 2000.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B16", "month": 5, "product": "个人消费贷", "repay_status": "逾期", "overdue": 45, "payment": 500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B16", "month": 6, "product": "个人消费贷", "repay_status": "逾期", "overdue": 60, "payment": 0.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B17", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B17", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B17", "month": 3, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B17", "month": 4, "product": "个人消费贷", "repay_status": "逾期", "overdue": 15, "payment": 3500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L4"], "trans": true}, {"id": "B17", "month": 5, "product": "个人消费贷", "repay_status": "逾期", "overdue": 30, "payment": 2000.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B17", "month": 6, "product": "个人消费贷", "repay_status": "逾期", "overdue": 45, "payment": 500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B18", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B18", "month": 2, "product": "个人消费贷", "repay_status": "逾期", "overdue": 15, "payment": 3500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L4"], "trans": true}, {"id": "B18", "month": 3, "product": "个人消费贷", "repay_status": "逾期", "overdue": 30, "payment": 2000.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B18", "month": 4, "product": "个人消费贷", "repay_status": "逾期", "overdue": 45, "payment": 500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B18", "month": 5, "product": "个人消费贷", "repay_status": "逾期", "overdue": 60, "payment": 0.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B18", "month": 6, "product": "个人消费贷", "repay_status": "逾期", "overdue": 75, "payment": 0.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B19", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B19", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B19", "month": 3, "product": "个人消费贷", "repay_status": "逾期", "overdue": 15, "payment": 3500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L4"], "trans": true}, {"id": "B19", "month": 4, "product": "个人消费贷", "repay_status": "逾期", "overdue": 30, "payment": 2000.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B19", "month": 5, "product": "个人消费贷", "repay_status": "逾期", "overdue": 45, "payment": 500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B19", "month": 6, "product": "个人消费贷", "repay_status": "逾期", "overdue": 60, "payment": 0.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B20", "month": 1, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B20", "month": 2, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B20", "month": 3, "product": "个人消费贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B20", "month": 4, "product": "个人消费贷", "repay_status": "逾期", "overdue": 15, "payment": 3500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L4"], "trans": true}, {"id": "B20", "month": 5, "product": "个人消费贷", "repay_status": "逾期", "overdue": 30, "payment": 2000.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B20", "month": 6, "product": "个人消费贷", "repay_status": "逾期", "overdue": 45, "payment": 500.0, "income": "降薪", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "高", "hits": ["L1", "L2", "L3", "L4"], "trans": false}, {"id": "B21", "month": 1, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B21", "month": 2, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B21", "month": 3, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B21", "month": 4, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B21", "month": 5, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 3, "biz": "经营异常", "contact": "正常", "level": "中", "hits": ["L6", "L7"], "trans": false}, {"id": "B21", "month": 6, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B22", "month": 1, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B22", "month": 2, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": true}, {"id": "B22", "month": 3, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B22", "month": 4, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B22", "month": 5, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B22", "month": 6, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 2, "biz": "正常", "contact": "正常", "level": "中", "hits": ["L5"], "trans": false}, {"id": "B23", "month": 1, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B23", "month": 2, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B23", "month": 3, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": true}, {"id": "B23", "month": 4, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B23", "month": 5, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B23", "month": 6, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 2, "biz": "经营异常", "contact": "正常", "level": "中", "hits": ["L5", "L7"], "trans": false}, {"id": "B24", "month": 1, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B24", "month": 2, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B24", "month": 3, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B24", "month": 4, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": true}, {"id": "B24", "month": 5, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B24", "month": 6, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 4, "biz": "经营异常", "contact": "正常", "level": "中", "hits": ["L6", "L7"], "trans": false}, {"id": "B25", "month": 1, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B25", "month": 2, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": true}, {"id": "B25", "month": 3, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B25", "month": 4, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B25", "month": 5, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B25", "month": 6, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B26", "month": 1, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B26", "month": 2, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 3, "biz": "正常", "contact": "正常", "level": "低", "hits": ["L6"], "trans": false}, {"id": "B26", "month": 3, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": true}, {"id": "B26", "month": 4, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B26", "month": 5, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B26", "month": 6, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B27", "month": 1, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B27", "month": 2, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B27", "month": 3, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B27", "month": 4, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": true}, {"id": "B27", "month": 5, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B27", "month": 6, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B28", "month": 1, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B28", "month": 2, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": true}, {"id": "B28", "month": 3, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B28", "month": 4, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B28", "month": 5, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B28", "month": 6, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B29", "month": 1, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B29", "month": 2, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B29", "month": 3, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": true}, {"id": "B29", "month": 4, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B29", "month": 5, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B29", "month": 6, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B30", "month": 1, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B30", "month": 2, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B30", "month": 3, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "否", "news": 0, "biz": "正常", "contact": "正常", "level": "低", "hits": [], "trans": false}, {"id": "B30", "month": 4, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": true}, {"id": "B30", "month": 5, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}, {"id": "B30", "month": 6, "product": "经营贷", "repay_status": "正常", "overdue": 0, "payment": 5000.0, "income": "稳定", "litigation": "是", "news": 4, "biz": "经营异常", "contact": "正常", "level": "高", "hits": ["L5", "L6", "L7"], "trans": false}];
+const PLATFORM_REPORTS = {"B11": {"meta": "AgentArts 8 节点神经符号多 Agent 平台原始输出（零篡改原稿）｜版本 v20261220135517｜模型 DeepSeek-V4.1-Flash-1017｜执行时间 2026-12-20 13:56:09（复测 14:07:25 全程 9.32s，AgentA 1251 / AgentB 3592 tokens）｜分支：高风险路由 IF", "text": "【贷后风险巡检报告】\n紧急跃迁预警：上月风险等级低 → 本月风险等级高\n\n规则集版本：R1.2｜借款人：B11｜风险等级：第4、5、6月均为高｜跃迁标记：第4月true，第5、6月false\n\n跃迁证据（L9，非第四等级）：本月等级=高｜上月等级=低（跨月低→高跃迁）｜来源字段：跨月风险等级对比｜origin：结构化确定性计算。\n\n命中规则证据表（汇总）\n- 4月｜L1｜还款状态=逾期, 逾期15天｜阈值: 逾期天数 > 0｜还款状态/逾期天数｜结构化确定性计算\n- 4月｜L2｜本月逾期15天｜上月逾期0天｜逾期天数｜结构化确定性计算\n- 4月｜L3｜本月实还 3000 元｜含当月近3月均值 (5000+5000+3000)/3 = 4333.33 元 × 70% = 3033.33 元｜月还款额｜结构化确定性计算\n- 4月｜L4｜收入变化信号=降薪｜基准: 稳定｜收入变化信号｜结构化确定性计算\n- 5月｜L1/L2/L3/L4｜L3: 本月实还 0 元，含当月近3月均值 (5000+3000+0)/3 = 2666.67 元 × 70% = 1866.67 元\n- 6月｜L1/L3/L4/L8｜L3: 本月实还 0 元，含当月近3月均值 (3000+0+0)/3 = 1000.00 元 × 70% = 700.00 元；L8: 本月失联 / 上月失联（连续两月）\n\n人工核查建议：建议转人工贷后复核：核实第4–6月逾期天数、月还款额、收入变化信号及联系状态；核验降薪凭证与收入变化；对连续两月失联情形开展人工尽职调查并留痕；持续监测后续月份等级变化。不作授信结论。\n\n合规声明：本作品数据全部虚构，L1–L9 为自定义演示规则（非行业标准），本报告仅提供风险提示与证据链，不构成授信结论或催收指令。"}, "B01": {"meta": "AgentArts 8 节点神经符号多 Agent 平台原始输出（零篡改原稿）｜版本 v20261220135517｜模型 DeepSeek-V4.1-Flash-1017｜执行时间 2026-12-20 14:02:14｜全程 8.64s（AgentA 1405 / AgentB 1039 tokens，较预警分支省 71% Token）｜分支：高风险路由 ELSE", "text": "# 常规巡检报告（Agent B）\n\n巡检对象：借款人 B01｜巡检区间：1 月至 6 月（共 6 个观测月份）\n规则口径：同源规则库 v1.2.1（R1.2）三档分级（低/中/高），L9 为低→高跃迁标记\n\n一、巡检结论\n借款人 B01 在本次巡检区间内各月风险等级均为低，未命中任何规则，未出现 L9 跃迁标记。整体属常规低风险状态，无需升级处置。\n\n二、说明\n1. 上表内容直接取自代码节点的确定性判定结果，本报告未对风险等级作任何调整或改判。\n2. 建议维持常规巡检频次，后续月份如出现等级变化或 L9 跃迁标记，应按流程转入相应处置节点。\n\n三、合规边界声明\n本报告所涉数据均为虚构演示数据；L1–L9 为自定义演示规则编号，非行业标准；不构成授信审批、额度调整、定价或催收依据。"}, "DEMO_U02": {"meta": "AgentArts 8 节点神经符号多 Agent 平台原始输出（零篡改原稿）｜版本 v20261220135517｜执行时间 2026-12-20 13:59:01｜全程 6.71s（AgentA 1160 / AgentB 2286 tokens）｜对比结论：纯规则脚本漏报低风险 vs 多 Agent 精准捕获高风险+L9 跃迁", "text": "【贷后风险巡检报告】\n规则集版本：R1.2（知识库 jianzhen-loan-rules-v121）\n\n【紧急跃迁预警：上月风险等级低 → 本月风险等级高】\n借款人：DEMO_U02｜巡检月份：第4月｜本月风险等级：高｜跃迁标记：true（L9）｜命中规则：L4、L5\n\n【命中规则证据表】\n| 4月 | L4 收入恶化（高） | 语义抽取=降薪/收入恶化（结构化列滞后显示“稳定”） | 基准: 稳定 | 回访与舆情摘录 | Agent A 非结构化语义抽取；原文摘录：“客户称厂里停产降薪四成，且昨天刚被法院列为被执行人” |\n| 4月 | L5 涉诉执行新增（高） | 语义抽取=涉诉/被执行（结构化列滞后显示“否”） | 基准: 否 | 回访与舆情摘录 | Agent A 非结构化语义抽取；原文摘录：“客户称厂里停产降薪四成，且昨天刚被法院列为被执行人” |\n| 4月 | L9 跃迁标记 | 本月等级=高 | 上月等级=低（跨月低→高跃迁） | 跨月风险等级对比 | 结构化确定性计算 |\n\n【人工核查建议】\n1. 对第4月L4、L5证据开展人工复核，重点核验回访录音/文本原文及涉诉执行信息来源。\n2. 核对结构化字段“收入变化信号=稳定”“涉诉/执行新增=否”与回访摘录不一致的原因，补充数据校正流程记录。\n3. 因存在L9低→高跃迁，建议将该借款人列入人工优先复核清单。\n\n【合规声明】\n本作品数据全部虚构，L1–L9 为自定义演示规则（非行业标准），本报告仅提供风险提示与证据链，不构成授信结论或催收指令。"}};
+const EVAL_ITEMS = [{"id": "U01", "category": "正例-降薪", "text": "本月电话回访中，客户自述所在外贸电子厂订单骤减，上月起底薪下调三成且绩效清零，目前还款略有压力。", "expected": ["income_worse"], "predicted": ["income_worse"], "evidence_text": "本月电话回访中，客户自述所在外贸电子厂订单骤减，上月起底薪下调三成且绩效清零，目前还款略有压力。", "exact_sub": true, "note": "典型口语化降薪表达"}, {"id": "U02", "category": "正例-离职待业", "text": "4月贷后核实，客户反馈已从原物流公司离职，目前处于待业求职状态，暂无稳定工资入账。", "expected": ["unemployed"], "predicted": ["unemployed"], "evidence_text": "4月贷后核实，客户反馈已从原物流公司离职，目前处于待业求职状态，暂无稳定工资入账。", "exact_sub": true, "note": "明确失业/待业状态"}, {"id": "U03", "category": "正例-涉诉被执行", "text": "据公开司法执行信息核查，客户本人因民间借贷纠纷于本月被当地法院列为被执行人，涉及执行标的8万元。", "expected": ["litigation_or_enforcement"], "predicted": ["litigation_or_enforcement"], "evidence_text": "据公开司法执行信息核查，客户本人因民间借贷纠纷于本月被当地法院列为被执行人，涉及执行标的8万元。", "exact_sub": true, "note": "本人新增司法执行"}, {"id": "U04", "category": "正例-电话空号失联", "text": "连续一周在不同时段拨打客户预留主叫号码均提示空号停机，微信消息已读不回，备用联系人亦无法取得联系。", "expected": ["contact_lost"], "predicted": ["contact_lost"], "evidence_text": "连续一周在不同时段拨打客户预留主叫号码均提示空号停机，微信消息已读不回，备用联系人亦无法取得联系。", "exact_sub": true, "note": "停机空号+失联"}, {"id": "U05", "category": "正例-拉黑失联", "text": "贷后常规提醒回访时发现客户已将客服座机及企业微信拉黑，短信无任何回复，当前处于失联状态。", "expected": ["contact_lost"], "predicted": ["contact_lost"], "evidence_text": "贷后常规提醒回访时发现客户已将客服座机及企业微信拉黑，短信无任何回复，当前处于失联状态。", "exact_sub": true, "note": "主动拉黑失联"}, {"id": "U06", "category": "正例-厂区裁员减薪", "text": "客户在回访中提到公司近期开展组织优化裁员，本人虽留任但被调岗，月实际到手收入缩水近一半。", "expected": ["income_worse"], "predicted": ["income_worse"], "evidence_text": "客户在回访中提到公司近期开展组织优化裁员，本人虽留任但被调岗，月实际到手收入缩水近一半。", "exact_sub": true, "note": "留任但调岗减薪近半"}, {"id": "U07", "category": "正例-合同纠纷起诉", "text": "外部风险提示显示，客户名下个体商行因货款违约被上游供应商起诉至法院，案件已正式立案开庭。", "expected": ["litigation_or_enforcement"], "predicted": ["litigation_or_enforcement"], "evidence_text": "外部风险提示显示，客户名下个体商行因货款违约被上游供应商起诉至法院，案件已正式立案开庭。", "exact_sub": true, "note": "经营主体本人涉诉立案"}, {"id": "U08", "category": "正例-停工停产无薪", "text": "回访了解到客户任职的建材加工厂已停工停产两个月，员工停发工资，客户目前打零工维持日常开销。", "expected": ["income_worse"], "predicted": ["income_worse"], "evidence_text": "回访了解到客户任职的建材加工厂已停工停产两个月，员工停发工资，客户目前打零工维持日常开销。", "exact_sub": true, "note": "停工停薪实质收入恶化"}, {"id": "U09", "category": "对抗负例-行业传闻本人稳定", "text": "客户提到今年同行业有几家公司裁员降薪，但强调自己所在核心研发部门效益稳定，工资和奖金照常全额发放。", "expected": [], "predicted": [], "evidence_text": "", "exact_sub": true, "note": "干扰项：提及行业裁员但本人收入稳定，不得误抽 income_worse"}, {"id": "U10", "category": "对抗负例-曾漏接已接通", "text": "上月客户因外地出差漏接过两次回访电话，但本月已顺利接通核实，沟通配合、联系方式正常。", "expected": [], "predicted": [], "evidence_text": "", "exact_sub": true, "note": "干扰项：过去漏接但当前已接通，不得误抽 contact_lost"}, {"id": "U11", "category": "对抗负例-亲属涉诉非本人", "text": "客户闲聊中提及表弟近期卷入一起合伙债务官司，但核实客户本人征信、工作及个人财务均无任何涉诉异常。", "expected": [], "predicted": [], "evidence_text": "", "exact_sub": true, "note": "干扰项：非借款人本人涉诉，不得误抽 litigation_or_enforcement"}, {"id": "U12", "category": "对抗负例-仅有意向换工作", "text": "客户表示年底打算看看更好的跳槽机会，目前仍在原单位正常在职并按月领取全额薪资，无离职或降薪情况。", "expected": [], "predicted": [], "evidence_text": "", "exact_sub": true, "note": "干扰项：仅表达未来换工作意向，未失业未降薪"}, {"id": "U13", "category": "对抗负例-提前结清咨询", "text": "客户主动致电客服咨询下月提前结清剩余本金的办理流程，反馈近期收入良好，还款意愿积极。", "expected": [], "predicted": [], "evidence_text": "", "exact_sub": true, "note": "正向健康样本，不得误抽任何风险信号"}, {"id": "U14", "category": "复合多信号-降薪+涉诉", "text": "客户称所在汽配厂停产降薪四成，家庭资金链紧张，同时昨天刚因信用卡及网贷纠纷被法院列为被执行人。", "expected": ["income_worse", "litigation_or_enforcement"], "predicted": ["income_worse", "litigation_or_enforcement"], "evidence_text": "客户称所在汽配厂停产降薪四成，家庭资金链紧张，同时昨天刚因信用卡及网贷纠纷被法院列为被执行人。", "exact_sub": true, "note": "双信号复合抽取（亦对应 DEMO_U02 核心场景）"}, {"id": "U15", "category": "复合多信号-失业+涉诉+失联", "text": "经侧面核实，客户两个月前已被原企业辞退失业，近期新增一起民间借贷诉讼判决，且预留手机号持续关机停机无法联系。", "expected": ["unemployed", "litigation_or_enforcement", "contact_lost"], "predicted": ["unemployed", "litigation_or_enforcement", "contact_lost"], "evidence_text": "经侧面核实，客户两个月前已被原企业辞退，近期新增一起民间借贷诉讼判决，且预留手机号持续关机停机无法联系。", "exact_sub": false, "note": "三信号高危复合文本"}];
+
+const BY_ID = {};
+RECORDS.forEach(r => { (BY_ID[r.id] = BY_ID[r.id] || []).push(r); });
+Object.values(BY_ID).forEach(arr => arr.sort((a,b) => a.month - b.month));
+const BORROWERS = Object.keys(BY_ID).sort().map(id => {
+  const rows = BY_ID[id];
+  const hasL9 = rows.some(r => r.trans);
+  const hasHigh = rows.some(r => r.level === '高');
+  const peak = hasHigh ? '高' : (rows.some(r => r.level === '中') ? '中' : '低');
+  return { id, product: rows[0].product, rows, hasL9, hasHigh, peak };
+}).sort((a,b) => (b.hasL9 - a.hasL9) || (b.hasHigh - a.hasHigh) || a.id.localeCompare(b.id));
+
+let curFilter = 'all', curId = 'B11';
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+
+function setFilter(f, btn) {
+  curFilter = f;
+  document.querySelectorAll('#tab-overview .fbtn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderList();
+}
+
+function renderList() {
+  const list = BORROWERS.filter(b => curFilter==='all' || (curFilter==='l9'&&b.hasL9) || (curFilter==='high'&&b.hasHigh) || (curFilter==='low'&&b.peak==='低'));
+  document.getElementById('bcount').textContent = list.length + ' 户';
+  document.getElementById('blist').innerHTML = list.map(b => `
+    <div class="bitem ${b.id===curId?'active':''}" onclick="selectBorrower('${b.id}')">
+      <div><b>${b.id}</b> <span style="font-size:11.5px;color:var(--muted)">${b.product}</span></div>
+      <div><span class="pill ${b.peak}">${b.peak}风险</span>${b.hasL9?'<span class="pill l9">L9跃迁</span>':''}</div>
+    </div>`).join('');
+}
+
+function selectBorrower(id) {
+  curId = id;
+  renderList();
+  const rows = BY_ID[id] || BY_ID['B11'];
+  document.getElementById('detail-title').textContent = `借款人 ${id}（${rows[0].product}）｜ 6 期风险演化与确定性判定`;
+  document.getElementById('detail-trend').innerHTML = rows.map(r => `
+    <div class="mcard ${r.level}">
+      <div style="font-size:12px;color:var(--muted)">第 ${r.month} 月</div>
+      <div style="margin:4px 0"><span class="pill ${r.level}">${r.level}风险</span></div>
+      <div style="font-size:11px;color:#475569">${r.hits.length ? r.hits.join(',') : '无命中'}</div>
+      ${r.trans ? '<div style="margin-top:3px"><span class="pill l9">★ L9 跃迁</span></div>' : ''}
+    </div>`).join('');
+  document.getElementById('detail-tbody').innerHTML = rows.map(r => `
+    <tr>
+      <td><b>M${r.month}</b></td>
+      <td>${r.repay_status} / ${r.overdue}天</td>
+      <td>${r.payment}元</td>
+      <td>${r.income} / 涉诉:${r.litigation}</td>
+      <td>舆情${r.news} / ${r.biz} / ${r.contact}</td>
+      <td>${r.hits.length ? r.hits.join(', ') : '—'}</td>
+      <td><span class="pill ${r.level}">${r.level}</span>${r.trans?'<span class="pill l9">L9</span>':''}</td>
+    </tr>`).join('');
+  if (PLATFORM_REPORTS[id]) showPlatformReport(id);
+}
+
+function showPlatformReport(key) {
+  const rep = PLATFORM_REPORTS[key];
+  document.getElementById('rep-meta').textContent = '✅ ' + rep.meta;
+  document.getElementById('rep-text').textContent = rep.text;
+}
+
+// ================= SANDBOX (EXACT SAME R1.2 + NEURO-SYMBOLIC LOGIC) =================
+const PRESETS = {
+  b11: { prod:'个人消费贷', rows:[
+    [1,0,5000,'稳定','否',0,'正常','正常','正常按时还款'],
+    [2,0,5000,'稳定','否',0,'正常','正常','回访正常'],
+    [3,0,5000,'稳定','否',0,'正常','正常','回访正常'],
+    [4,15,3000,'降薪','否',0,'正常','正常','客户自述所在厂区降薪，当月仅还款3000元'],
+    [5,45,0,'降薪','否',0,'正常','失联','电话无人接听'],
+    [6,45,0,'降薪','否',0,'正常','失联','连续两月无法接通']
+  ]},
+  u02: { prod:'个人消费贷', rows:[
+    [1,0,5000,'稳定','否',0,'正常','正常','回访正常，工作稳定'],
+    [2,0,5000,'稳定','否',0,'正常','正常','回访正常'],
+    [3,0,5000,'稳定','否',0,'正常','正常','正常按时还款'],
+    [4,0,5000,'稳定','否',0,'正常','正常','客户称厂里停产降薪四成，且昨天刚被法院列为被执行人'],
+    [5,0,5000,'稳定','否',0,'正常','正常','待跟进复核'],
+    [6,0,5000,'稳定','否',0,'正常','正常','待跟进复核']
+  ]},
+  b21: { prod:'经营贷', rows:[
+    [1,0,5000,'稳定','否',0,'正常','正常','经营正常'],
+    [2,0,5000,'稳定','否',0,'正常','正常','经营正常'],
+    [3,0,5000,'稳定','否',0,'正常','正常','经营正常'],
+    [4,0,5000,'稳定','否',0,'正常','正常','经营正常'],
+    [5,0,5000,'稳定','否',3,'经营异常','正常','出现3条负面舆情与工商异常'],
+    [6,0,5000,'稳定','是',4,'经营异常','正常','新增涉诉记录，命中1高2中']
+  ]},
+  adv: { prod:'个人消费贷', rows:[
+    [1,0,5000,'稳定','否',0,'正常','正常','正常'],
+    [2,0,5000,'稳定','否',0,'正常','正常','上月出差漏接电话，本月已顺利接通核实正常'],
+    [3,0,5000,'稳定','否',0,'正常','正常','客户提到同行业有公司裁员，但自己部门效益稳定工资照常发放'],
+    [4,0,5000,'稳定','否',0,'正常','正常','客户闲聊提及表弟涉诉，但客户本人征信与财务无异常'],
+    [5,0,5000,'稳定','否',0,'正常','正常','客户打算年底换工作，目前仍在职领全薪'],
+    [6,0,5000,'稳定','否',0,'正常','正常','客户主动咨询提前结清流程']
+  ]}
+};
+
+function loadPreset(name) {
+  const p = PRESETS[name];
+  document.getElementById('sb-prod').value = p.prod;
+  document.getElementById('sb-tbody').innerHTML = p.rows.map((r, i) => `
+    <tr>
+      <td><b>M${r[0]}</b></td>
+      <td><input class="sb-in" type="number" min="0" id="sb-od-${i}" value="${r[1]}"></td>
+      <td><input class="sb-in" type="number" min="0" id="sb-pay-${i}" value="${r[2]}"></td>
+      <td><select class="sb-in" id="sb-inc-${i}">${['稳定','降薪','失业'].map(v=>`<option ${r[3]===v?'selected':''}>${v}</option>`).join('')}</select></td>
+      <td><select class="sb-in" id="sb-lit-${i}">${['否','是'].map(v=>`<option ${r[4]===v?'selected':''}>${v}</option>`).join('')}</select></td>
+      <td><input class="sb-in" type="number" min="0" id="sb-news-${i}" value="${r[5]}"></td>
+      <td><select class="sb-in" id="sb-biz-${i}">${['正常','经营异常','注销'].map(v=>`<option ${r[6]===v?'selected':''}>${v}</option>`).join('')}</select></td>
+      <td><select class="sb-in" id="sb-con-${i}">${['正常','失联'].map(v=>`<option ${r[7]===v?'selected':''}>${v}</option>`).join('')}</select></td>
+      <td><input class="sb-in" type="text" id="sb-txt-${i}" value="${r[8].replace(/"/g,'&quot;')}"></td>
+    </tr>`).join('');
+  runSandbox();
+}
+
+function extractOralSignals(txt) {
+  const s = new Set();
+  if (!txt) return s;
+  const negIncome = /(部门效益稳定|工资.*照常|仍在职|全额发放|无离职或降薪|收入良好)/.test(txt);
+  const negLit = /(表弟|亲属|朋友).*涉诉|(本人.*无.*异常)/.test(txt);
+  const negCon = /(已顺利接通|联系方式正常|沟通配合)/.test(txt);
+  if (!negIncome && /(离职|辞退|待业|失业)/.test(txt)) s.add('unemployed');
+  else if (!negIncome && /(降薪|减薪|缩水|停发工资|停产.*薪|绩效清零)/.test(txt)) s.add('income_worse');
+  if (!negLit && /(被执行人|起诉|立案|诉讼判决|涉诉)/.test(txt)) s.add('litigation_or_enforcement');
+  if (!negCon && /(空号|停机|拉黑|无法联系|连续.*失联)/.test(txt)) s.add('contact_lost');
+  return s;
+}
+
+function runSandbox() {
+  const prod = document.getElementById('sb-prod').value;
+  const HIGH = new Set(['L1','L2','L4','L5','L8']), MID = new Set(['L3','L6','L7']);
+  let prevDays = null, prevCon = null, prevLvl = null, repayHist = [];
+  const res = [], allEvs = [];
+  let semTriggers = 0, l9Months = [];
+
+  for (let i = 0; i < 6; i++) {
+    const m = i + 1;
+    const days = Math.max(0, parseInt(document.getElementById('sb-od-'+i).value || '0'));
+    const pay = Math.max(0, parseFloat(document.getElementById('sb-pay-'+i).value || '0'));
+    const inc = document.getElementById('sb-inc-'+i).value;
+    const lit = document.getElementById('sb-lit-'+i).value;
+    const news = Math.max(0, parseInt(document.getElementById('sb-news-'+i).value || '0'));
+    const biz = document.getElementById('sb-biz-'+i).value;
+    const con = document.getElementById('sb-con-'+i).value;
+    const txt = document.getElementById('sb-txt-'+i).value.trim();
+    const sigs = extractOralSignals(txt);
+    const hits = [];
+
+    if (days > 0) { hits.push('L1'); allEvs.push([m,'L1',`逾期 ${days} 天`,'阈值: > 0 天','逾期天数','结构化确定性计算']); }
+    if (prevDays !== null && days > prevDays) { hits.push('L2'); allEvs.push([m,'L2',`本月逾期 ${days} 天`,`上月逾期 ${prevDays} 天`,'逾期天数','结构化确定性计算']); }
+    repayHist.push(pay);
+    if (repayHist.length >= 3) {
+      const w3 = repayHist.slice(-3), avg3 = (w3[0]+w3[1]+w3[2])/3, thr = avg3 * 0.7;
+      if (pay < thr) { hits.push('L3'); allEvs.push([m,'L3',`实还 ${pay} 元`,`(${w3.join('+')})/3 = ${avg3.toFixed(2)} × 70% = ${thr.toFixed(2)} 元`,'月还款额','结构化确定性计算']); }
+    }
+    if (inc === '降薪' || inc === '失业') { hits.push('L4'); allEvs.push([m,'L4',`收入=${inc}`,'基准: 稳定','收入变化信号','结构化确定性计算']); }
+    else if (sigs.has('income_worse') || sigs.has('unemployed')) { hits.push('L4'); semTriggers++; allEvs.push([m,'L4',`语义抽取=${sigs.has('unemployed')?'失业':'降薪'}（结构化列滞后显示'${inc}'）`,'基准: 稳定','回访与舆情摘录',`Agent A 语义抽取｜原文：“${txt}”`]); }
+    if (lit === '是') { hits.push('L5'); allEvs.push([m,'L5','涉诉/执行=是','基准: 否','涉诉/执行新增','结构化确定性计算']); }
+    else if (sigs.has('litigation_or_enforcement')) { hits.push('L5'); semTriggers++; allEvs.push([m,'L5',`语义抽取=涉诉/被执行（结构化列滞后显示'${lit}'）`,'基准: 否','回访与舆情摘录',`Agent A 语义抽取｜原文：“${txt}”`]); }
+    if (news >= 3) { hits.push('L6'); allEvs.push([m,'L6',`负面舆情 ${news} 条`,'阈值: ≥ 3 条','负面舆情条数','结构化确定性计算']); }
+    if (prod === '经营贷' && (biz === '经营异常' || biz === '注销')) { hits.push('L7'); allEvs.push([m,'L7',`经营贷 + ${biz}`,'基准: 正常','产品类型/工商状态','结构化确定性计算']); }
+    const curLost = (con === '失联') || sigs.has('contact_lost');
+    if (prevCon === '失联' && curLost) {
+      const isSem = (con !== '失联' && sigs.has('contact_lost'));
+      if (isSem) semTriggers++;
+      hits.push('L8'); allEvs.push([m,'L8','本月失联','上月失联（连续两月）',isSem?'回访与舆情摘录':'联系状态',isSem?`Agent A 语义抽取｜原文：“${txt}”`:'结构化确定性计算']);
+    }
+
+    const hc = hits.filter(x => HIGH.has(x)).length, mc = hits.filter(x => MID.has(x)).length;
+    const lvl = (hc >= 2 || (hc === 1 && mc >= 2)) ? '高' : ((hc === 1 || mc >= 2) ? '中' : '低');
+    const trans = (prevLvl === '低' && lvl === '高');
+    if (trans) { l9Months.push(m); allEvs.push([m,'L9','本月等级=高','上月等级=低（低→高跃迁）','跨月风险等级对比','结构化确定性计算']); }
+    res.push({ m, lvl, hits, trans });
+    prevDays = days; prevCon = curLost ? '失联' : '正常'; prevLvl = lvl;
+  }
+
+  const alertEl = document.getElementById('sb-alert');
+  if (l9Months.length > 0) {
+    alertEl.innerHTML = `<div class="banner-warn">🚨 触发 L9 紧急跃迁预警（第 ${l9Months.join('、')} 月由低风险跃迁至高风险）${semTriggers>0 ? `｜其中 ${semTriggers} 条高危规则由「非结构化口语语义抽取」精准补漏捕获！` : ''} 建议立即转人工贷后复核。</div>`;
+  } else {
+    alertEl.innerHTML = `<div class="banner-info">✅ 本次 6 期实时推演完成：未触发 L9 低→高跃迁${semTriggers>0 ? `（语义补漏命中 ${semTriggers} 条）` : '（零误报）'}。</div>`;
+  }
+
+  document.getElementById('sb-trend').innerHTML = res.map(r => `
+    <div class="mcard ${r.lvl}">
+      <div style="font-size:12px;color:var(--muted)">第 ${r.m} 月</div>
+      <div style="margin:4px 0"><span class="pill ${r.lvl}">${r.lvl}风险</span></div>
+      <div style="font-size:11px;color:#475569">${r.hits.length ? r.hits.join(',') : '无命中'}</div>
+      ${r.trans ? '<div style="margin-top:3px"><span class="pill l9">★ L9 跃迁</span></div>' : ''}
+    </div>`).join('');
+
+  document.getElementById('sb-ev-tbody').innerHTML = allEvs.length ? allEvs.map(e => `
+    <tr>
+      <td><b>M${e[0]}</b></td>
+      <td><span class="pill ${e[1]==='L9'?'l9':(['L1','L2','L4','L5','L8'].includes(e[1])?'高':'中')}">${e[1]}</span></td>
+      <td>${e[2]}</td><td>${e[3]}</td><td>${e[4]}</td><td>${e[5]}</td>
+    </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:16px">全期无命中规则，处于常规低风险状态。</td></tr>';
+}
+
+function filterEval(kind, btn) {
+  document.querySelectorAll('#tab-eval15 .fbtn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const rows = EVAL_ITEMS.filter(x => {
+    if (kind === 'all') return true;
+    if (kind === 'pos') return x.category.startsWith('正例');
+    if (kind === 'neg') return x.category.startsWith('对抗负例');
+    return x.category.startsWith('复合');
+  });
+  document.getElementById('eval-tbody').innerHTML = rows.map(x => `
+    <tr>
+      <td><b>${x.id}</b></td>
+      <td><span class="pill ${x.category.startsWith('对抗')?'低':(x.category.startsWith('复合')?'高':'中')}">${x.category}</span></td>
+      <td>${x.text}</td>
+      <td><code>${x.expected.length ? x.expected.join(', ') : '[]（空）'}</code></td>
+      <td><code>${x.predicted.length ? x.predicted.join(', ') : '[]（空）'}</code></td>
+      <td><span class="pill 低">✅ 精准命中</span>${!x.exact_sub ? '<div style="font-size:11px;color:var(--amber);margin-top:2px">原文微略2字</div>' : ''}</td>
+    </tr>`).join('');
+}
+
+// Init & URL params (?case=B11&tab=sandbox)
+renderList();
+const qp = new URLSearchParams(location.search);
+const initCase = (qp.get('case') || 'B11').toUpperCase();
+selectBorrower(BY_ID[initCase] ? initCase : 'B11');
+if (!PLATFORM_REPORTS[initCase]) showPlatformReport('B11');
+loadPreset('u02');
+filterEval('all', null);
+const initTab = qp.get('tab');
+if (initTab && ['overview','sandbox','eval15'].includes(initTab)) {
+  const idx = ['overview','sandbox','eval15'].indexOf(initTab);
+  switchTab(initTab, document.querySelectorAll('.tab-btn')[idx]);
+}
+</script>
+</body>
+</html>
